@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PickleTown 匹克城 — 全台匹克球場館資料庫</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            pickle: {
+              50: '#f0fdf4',
+              100: '#dcfce7',
+              200: '#bbf7d0',
+              300: '#86efac',
+              400: '#4ade80',
+              500: '#22c55e',
+              600: '#16a34a',
+              700: '#15803d',
+              800: '#166534',
+              900: '#14532d',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+TC:wght@400;500;600;700;900&display=swap');
+    body { font-family: 'Noto Sans TC', 'Inter', sans-serif; }
+    .card-expand { max-height: 0; overflow: hidden; transition: max-height 0.3s ease-out; }
+    .card-expand.open { max-height: 500px; transition: max-height 0.5s ease-in; }
+    .filter-btn.active { background-color: #16a34a; color: white; }
+    .hero-gradient { background: linear-gradient(135deg, #14532d 0%, #166534 30%, #15803d 60%, #22c55e 100%); }
+    .stat-card { backdrop-filter: blur(10px); background: rgba(255,255,255,0.15); }
+    .venue-card { transition: transform 0.2s, box-shadow 0.2s; }
+    .venue-card:hover { transform: translateY(-2px); box-shadow: 0 12px 24px rgba(0,0,0,0.1); }
+    .tag { transition: background-color 0.2s; }
+    .search-input:focus { box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.3); }
+    .scroll-top { transition: opacity 0.3s, transform 0.3s; }
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-in { animation: fadeInUp 0.4s ease-out; }
+  </style>
+</head>
+<body class="bg-gray-50 text-gray-900">
+  <!-- Hero Section -->
+  <header class="hero-gradient text-white relative overflow-hidden">
+    <div class="absolute inset-0 opacity-10">
+      <svg viewBox="0 0 800 400" class="w-full h-full" preserveAspectRatio="xMidYMid slice">
+        <circle cx="100" cy="100" r="60" fill="white" opacity="0.3"/>
+        <circle cx="700" cy="300" r="80" fill="white" opacity="0.2"/>
+        <circle cx="400" cy="50" r="40" fill="white" opacity="0.25"/>
+        <circle cx="600" cy="150" r="30" fill="white" opacity="0.2"/>
+        <circle cx="200" cy="350" r="50" fill="white" opacity="0.15"/>
+      </svg>
+    </div>
+    <div class="relative max-w-6xl mx-auto px-4 py-16 md:py-24">
+      <div class="text-center">
+        <div class="inline-flex items-center gap-2 bg-white/20 rounded-full px-4 py-1.5 text-sm font-medium mb-6">
+          <span>🏓</span>
+          <span>PickleTown 匹克城 場館資料庫</span>
+        </div>
+        <h1 class="text-4xl md:text-6xl font-black mb-4 leading-tight">
+          全台匹克球場館<br class="md:hidden">完整收錄
+        </h1>
+        <p class="text-lg md:text-xl text-green-100 mb-10 max-w-2xl mx-auto">
+          從台北到屏東，室內到室外，免費到付費 — 一站搜尋全台灣匹克球場地
+        </p>
+        <div class="flex flex-wrap justify-center gap-4 md:gap-8" id="stats">
+          <!-- Stats injected by JS -->
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Filter & Search Section -->
+  <section class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-gray-200 shadow-sm">
+    <div class="max-w-6xl mx-auto px-4 py-4">
+      <!-- Search -->
+      <div class="mb-3">
+        <div class="relative">
+          <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+          </svg>
+          <input type="text" id="searchInput" placeholder="搜尋場館名稱、地址、標籤..."
+            class="search-input w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:border-pickle-500 text-sm">
+        </div>
+      </div>
+      <!-- Filter Row -->
+      <div class="flex flex-wrap gap-2 items-center">
+        <span class="text-xs font-semibold text-gray-500 mr-1">縣市</span>
+        <select id="cityFilter" class="text-sm border border-gray-200 rounded-lg px-3 py-1.5 focus:outline-none focus:border-pickle-500 bg-white">
+          <option value="">全部縣市</option>
+        </select>
+        <span class="text-xs font-semibold text-gray-500 ml-2 mr-1">類型</span>
+        <button class="filter-btn active text-xs px-3 py-1.5 rounded-lg border border-gray-200 font-medium" data-filter="type" data-value="">全部</button>
+        <button class="filter-btn text-xs px-3 py-1.5 rounded-lg border border-gray-200 font-medium" data-filter="type" data-value="indoor">🏢 室內</button>
+        <button class="filter-btn text-xs px-3 py-1.5 rounded-lg border border-gray-200 font-medium" data-filter="type" data-value="outdoor">🌳 室外</button>
+        <span class="text-xs font-semibold text-gray-500 ml-2 mr-1">費用</span>
+        <button class="filter-btn active text-xs px-3 py-1.5 rounded-lg border border-gray-200 font-medium" data-filter="cost" data-value="">全部</button>
+        <button class="filter-btn text-xs px-3 py-1.5 rounded-lg border border-gray-200 font-medium" data-filter="cost" data-value="free">🆓 免費</button>
+        <button class="filter-btn text-xs px-3 py-1.5 rounded-lg border border-gray-200 font-medium" data-filter="cost" data-value="paid">💰 付費</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Results Count -->
+  <div class="max-w-6xl mx-auto px-4 pt-6 pb-2">
+    <p class="text-sm text-gray-500" id="resultCount"></p>
+  </div>
+
+  <!-- Venue Cards Grid -->
+  <main class="max-w-6xl mx-auto px-4 pb-20">
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="venueGrid">
+      <!-- Cards injected by JS -->
+    </div>
+    <div id="noResults" class="hidden text-center py-20">
+      <div class="text-6xl mb-4">🔍</div>
+      <p class="text-gray-500 text-lg">沒有找到符合條件的場館</p>
+      <p class="text-gray-400 text-sm mt-1">試試調整篩選條件</p>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-pickle-900 text-green-100 py-12">
+    <div class="max-w-6xl mx-auto px-4 text-center">
+      <div class="flex justify-center items-center gap-2 mb-4">
+        <span class="text-2xl">🏓</span>
+        <span class="text-xl font-bold text-white">PickleTown 匹克城</span>
+      </div>
+      <p class="text-green-300 text-sm mb-2">全台匹克球場館資料庫 Demo</p>
+      <p class="text-green-400 text-xs mb-4">
+        資料來源：中華民國匹克球協會 (CTPA)、PaddleLab、freeshiuan.com、picklejo.tw、ipickleball.tw 等公開資料
+      </p>
+      <p class="text-green-500 text-xs">
+        資料更新日期：2026 年 3 月 ・ 資料僅供參考，實際資訊以各場館官方公告為準
+      </p>
+      <div class="mt-6 pt-6 border-t border-green-800">
+        <a href="https://pickletown.app" target="_blank" class="inline-flex items-center gap-2 bg-white/10 hover:bg-white/20 rounded-full px-5 py-2 text-sm font-medium transition">
+          <span>📲</span>
+          <span>下載 PickleTown App 揪球友</span>
+        </a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Scroll to Top -->
+  <button id="scrollTop" class="scroll-top fixed bottom-6 right-6 w-12 h-12 bg-pickle-600 text-white rounded-full shadow-lg flex items-center justify-center opacity-0 pointer-events-none hover:bg-pickle-700 transition z-40"
+    onclick="window.scrollTo({top:0,behavior:'smooth'})">
+    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"/></svg>
+  </button>
+
+  <script>
+    let venues = [];
+    let filters = { city: '', type: '', cost: '', search: '' };
+
+    // Load data
+    fetch('data.json')
+      .then(r => r.json())
+      .then(data => {
+        venues = data;
+        initApp();
+      })
+      .catch(() => {
+        // Fallback: try inline
+        document.getElementById('venueGrid').innerHTML = '<p class="col-span-3 text-center text-red-500 py-10">無法載入場館資料</p>';
+      });
+
+    function initApp() {
+      renderStats();
+      populateCityFilter();
+      renderVenues();
+      setupEventListeners();
+    }
+
+    function renderStats() {
+      const total = venues.length;
+      const cities = new Set(venues.map(v => v.city)).size;
+      const indoor = venues.filter(v => v.indoor).length;
+      const free = venues.filter(v => v.free).length;
+      document.getElementById('stats').innerHTML = `
+        <div class="stat-card rounded-2xl px-6 py-4 text-center min-w-[120px]">
+          <div class="text-3xl md:text-4xl font-black">${total}</div>
+          <div class="text-green-200 text-sm">場館收錄</div>
+        </div>
+        <div class="stat-card rounded-2xl px-6 py-4 text-center min-w-[120px]">
+          <div class="text-3xl md:text-4xl font-black">${cities}</div>
+          <div class="text-green-200 text-sm">覆蓋縣市</div>
+        </div>
+        <div class="stat-card rounded-2xl px-6 py-4 text-center min-w-[120px]">
+          <div class="text-3xl md:text-4xl font-black">${indoor}</div>
+          <div class="text-green-200 text-sm">室內場館</div>
+        </div>
+        <div class="stat-card rounded-2xl px-6 py-4 text-center min-w-[120px]">
+          <div class="text-3xl md:text-4xl font-black">${free}</div>
+          <div class="text-green-200 text-sm">免費場地</div>
+        </div>
+      `;
+    }
+
+    function populateCityFilter() {
+      const cities = [...new Set(venues.map(v => v.city))].sort();
+      const sel = document.getElementById('cityFilter');
+      cities.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c;
+        opt.textContent = `${c} (${venues.filter(v => v.city === c).length})`;
+        sel.appendChild(opt);
+      });
+    }
+
+    function getFiltered() {
+      return venues.filter(v => {
+        if (filters.city && v.city !== filters.city) return false;
+        if (filters.type === 'indoor' && !v.indoor) return false;
+        if (filters.type === 'outdoor' && v.indoor) return false;
+        if (filters.cost === 'free' && !v.free) return false;
+        if (filters.cost === 'paid' && v.free) return false;
+        if (filters.search) {
+          const s = filters.search.toLowerCase();
+          const searchable = [v.name, v.city, v.district, v.address, v.description, ...(v.tags || [])].join(' ').toLowerCase();
+          if (!searchable.includes(s)) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderVenues() {
+      const filtered = getFiltered();
+      const grid = document.getElementById('venueGrid');
+      const noResults = document.getElementById('noResults');
+      document.getElementById('resultCount').textContent = `顯示 ${filtered.length} / ${venues.length} 個場館`;
+
+      if (filtered.length === 0) {
+        grid.innerHTML = '';
+        noResults.classList.remove('hidden');
+        return;
+      }
+      noResults.classList.add('hidden');
+
+      grid.innerHTML = filtered.map((v, i) => `
+        <div class="venue-card bg-white rounded-2xl border border-gray-100 overflow-hidden animate-in" style="animation-delay:${Math.min(i * 30, 300)}ms" data-id="${v.id}">
+          <div class="p-5">
+            <!-- Header -->
+            <div class="flex items-start justify-between mb-3">
+              <div class="flex-1 min-w-0">
+                <h3 class="font-bold text-base leading-snug mb-1 truncate">${v.name}</h3>
+                <div class="flex items-center gap-1.5 text-xs text-gray-500">
+                  <svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                  <span>${v.city}${v.district ? ' ' + v.district : ''}</span>
+                </div>
+              </div>
+              <div class="flex gap-1.5 ml-2 flex-shrink-0">
+                <span class="px-2 py-0.5 rounded-full text-xs font-medium ${v.indoor ? 'bg-blue-100 text-blue-700' : 'bg-amber-100 text-amber-700'}">
+                  ${v.indoor ? '室內' : '室外'}
+                </span>
+                <span class="px-2 py-0.5 rounded-full text-xs font-medium ${v.free ? 'bg-green-100 text-green-700' : 'bg-purple-100 text-purple-700'}">
+                  ${v.free ? '免費' : '付費'}
+                </span>
+              </div>
+            </div>
+
+            <!-- Quick Info -->
+            <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-600 mb-3">
+              ${v.courts ? `<span>🏟️ ${v.courts} 面場地</span>` : ''}
+              ${v.cost && v.cost !== '免費' && v.cost !== '依場次' && v.cost !== '依場次收費' ? `<span>💰 ${v.cost}</span>` : ''}
+              ${v.booking && v.booking !== '免預約' ? `<span>📱 ${v.booking}</span>` : ''}
+            </div>
+
+            <!-- Tags -->
+            ${v.tags && v.tags.length > 0 ? `
+            <div class="flex flex-wrap gap-1.5 mb-3">
+              ${v.tags.slice(0, 5).map(t => `<span class="tag px-2 py-0.5 bg-gray-100 text-gray-600 rounded-md text-xs">${t}</span>`).join('')}
+            </div>` : ''}
+
+            <!-- Description -->
+            <p class="text-xs text-gray-500 leading-relaxed line-clamp-2 mb-3">${v.description}</p>
+
+            <!-- Expand Button -->
+            <button class="expand-btn w-full text-center text-xs text-pickle-600 font-medium hover:text-pickle-700 transition flex items-center justify-center gap-1" onclick="toggleCard(this)">
+              <span>查看詳細資訊</span>
+              <svg class="w-3.5 h-3.5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+
+            <!-- Expanded Details -->
+            <div class="card-expand">
+              <div class="pt-3 mt-3 border-t border-gray-100 space-y-2 text-xs text-gray-600">
+                ${v.address ? `<div class="flex gap-2"><span class="font-medium text-gray-700 w-16 flex-shrink-0">📍 地址</span><span>${v.address}</span></div>` : ''}
+                ${v.hours ? `<div class="flex gap-2"><span class="font-medium text-gray-700 w-16 flex-shrink-0">🕐 時間</span><span>${v.hours}</span></div>` : ''}
+                ${v.cost ? `<div class="flex gap-2"><span class="font-medium text-gray-700 w-16 flex-shrink-0">💰 費用</span><span>${v.cost}</span></div>` : ''}
+                ${v.booking ? `<div class="flex gap-2"><span class="font-medium text-gray-700 w-16 flex-shrink-0">📱 預約</span><span>${v.booking}</span></div>` : ''}
+                ${v.contact ? `<div class="flex gap-2"><span class="font-medium text-gray-700 w-16 flex-shrink-0">📞 聯絡</span><span>${v.contact}</span></div>` : ''}
+                ${v.facilities && v.facilities.length > 0 ? `<div class="flex gap-2"><span class="font-medium text-gray-700 w-16 flex-shrink-0">🏗️ 設施</span><span>${v.facilities.join('、')}</span></div>` : ''}
+                <div class="flex gap-2 pt-2">
+                  ${v.googleMaps ? `<a href="${v.googleMaps}" target="_blank" class="inline-flex items-center gap-1 px-3 py-1.5 bg-pickle-100 text-pickle-700 rounded-lg hover:bg-pickle-200 transition text-xs font-medium">📍 Google Maps</a>` : ''}
+                  ${v.website ? `<a href="${v.website}" target="_blank" class="inline-flex items-center gap-1 px-3 py-1.5 bg-blue-100 text-blue-700 rounded-lg hover:bg-blue-200 transition text-xs font-medium">🌐 官網</a>` : ''}
+                </div>
+                <div class="text-[10px] text-gray-400 pt-1">資料來源：${v.source}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function toggleCard(btn) {
+      const expandDiv = btn.nextElementSibling;
+      const icon = btn.querySelector('svg');
+      const isOpen = expandDiv.classList.toggle('open');
+      icon.style.transform = isOpen ? 'rotate(180deg)' : '';
+      btn.querySelector('span').textContent = isOpen ? '收合詳細資訊' : '查看詳細資訊';
+    }
+
+    function setupEventListeners() {
+      // City filter
+      document.getElementById('cityFilter').addEventListener('change', e => {
+        filters.city = e.target.value;
+        renderVenues();
+      });
+
+      // Type & Cost filter buttons
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const filterGroup = btn.dataset.filter;
+          const value = btn.dataset.value;
+          filters[filterGroup] = value;
+
+          // Update active states
+          document.querySelectorAll(`.filter-btn[data-filter="${filterGroup}"]`).forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          renderVenues();
+        });
+      });
+
+      // Search
+      let searchTimeout;
+      document.getElementById('searchInput').addEventListener('input', e => {
+        clearTimeout(searchTimeout);
+        searchTimeout = setTimeout(() => {
+          filters.search = e.target.value.trim();
+          renderVenues();
+        }, 200);
+      });
+
+      // Scroll to top button
+      window.addEventListener('scroll', () => {
+        const btn = document.getElementById('scrollTop');
+        if (window.scrollY > 500) {
+          btn.style.opacity = '1';
+          btn.style.pointerEvents = 'auto';
+          btn.style.transform = 'translateY(0)';
+        } else {
+          btn.style.opacity = '0';
+          btn.style.pointerEvents = 'none';
+          btn.style.transform = 'translateY(10px)';
+        }
+      });
+    }
+  </script>
+</body>
+</html>
